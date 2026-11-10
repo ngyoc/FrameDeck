@@ -28,9 +28,6 @@ struct MediaPreviewView: View {
         .onChange(of: playback.duration) { _, newValue in
             model.syncWaveformViewport(duration: newValue)
         }
-        .onChange(of: playback.currentTime) { _, newValue in
-            model.waveformViewport.follow(newValue)
-        }
     }
 
     // MARK: - 映像
@@ -72,15 +69,12 @@ struct MediaPreviewView: View {
     // MARK: - 波形
 
     private var waveformStrip: some View {
-        WaveformView(
+        WaveformStrip(
+            playback: playback,
             data: waveform.data,
-            duration: playback.duration,
-            currentTime: playback.currentTime,
             isAnalyzing: waveform.isAnalyzing,
             errorMessage: waveformMessage,
-            viewport: $model.waveformViewport,
-            onScrub: { time in playback.scrub(to: time) },
-            onScrubEnded: { time in playback.endScrub(to: time) }
+            viewport: $model.waveformViewport
         )
         .background(
             GeometryReader { geo in
@@ -97,5 +91,51 @@ struct MediaPreviewView: View {
         if let error = waveform.errorMessage { return error }
         if playback.isReady, !playback.hasAudio { return "この素材に音声トラックはありません" }
         return nil
+    }
+}
+
+/// 波形の帯。再生位置は 1 秒に 30 回変わるので、
+/// それを観測するのはこのビューに閉じ込め、トランスポートバーまで巻き込まないようにする。
+private struct WaveformStrip: View {
+    @ObservedObject var playback: PlaybackController
+    @ObservedObject private var clock: PlaybackClock
+    let data: WaveformData?
+    let isAnalyzing: Bool
+    let errorMessage: String?
+    @Binding var viewport: WaveformViewport
+
+    init(playback: PlaybackController,
+         data: WaveformData?,
+         isAnalyzing: Bool,
+         errorMessage: String?,
+         viewport: Binding<WaveformViewport>) {
+        self.playback = playback
+        self.clock = playback.clock
+        self.data = data
+        self.isAnalyzing = isAnalyzing
+        self.errorMessage = errorMessage
+        self._viewport = viewport
+    }
+
+    var body: some View {
+        WaveformView(
+            data: data,
+            duration: playback.duration,
+            currentTime: clock.currentTime,
+            isAnalyzing: isAnalyzing,
+            errorMessage: errorMessage,
+            viewport: $viewport,
+            onScrub: { time in playback.scrub(to: time) },
+            onScrubEnded: { time in playback.endScrub(to: time) }
+        )
+        .onChange(of: clock.currentTime) { _, newValue in
+            // Binding 越しに mutating を呼ぶと、値が変わらなくても毎回書き戻しが起きる。
+            // ビューポートは PreviewModel の @Published なので、それだけで
+            // トランスポートバーまで毎秒 30 回作り直されてしまう。
+            guard viewport.isZoomed else { return }
+            var next = viewport
+            next.follow(newValue)
+            if next != viewport { viewport = next }
+        }
     }
 }

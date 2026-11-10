@@ -8,7 +8,14 @@ final class PlaybackController: ObservableObject {
     let player = AVPlayer()
 
     @Published private(set) var duration: Double = 0
-    @Published private(set) var currentTime: Double = 0
+
+    /// 再生位置だけを持つ別オブジェクト。頻繁な更新でビュー全体を作り直させないため。
+    let clock = PlaybackClock()
+
+    /// 再生位置。ロジックからはこれを読む。ビューは clock を観測する。
+    private(set) var currentTime: Double = 0 {
+        didSet { clock.currentTime = currentTime }
+    }
     @Published private(set) var isPlaying = false
     @Published private(set) var frameRate: Double = 0
     @Published private(set) var isVariableFrameRate = false
@@ -28,6 +35,8 @@ final class PlaybackController: ObservableObject {
     @Published private(set) var isScrubbing = false
     private var seekGeneration = 0
     private var isSeeking = false
+    /// 表示更新の間引き用（実時間）
+    private var lastTimeUpdate: TimeInterval = 0
 
     /// フレーム精度のシークに使う。素材のタイムスケールに合わせる。
     private var timescale: CMTimeScale = 600
@@ -134,9 +143,20 @@ final class PlaybackController: ObservableObject {
         ) { [weak self] time in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.isPlaying = self.player.rate != 0
+
+                // 値が変わったときだけ通知する（毎回代入すると余計な再描画を呼ぶ）
+                let playing = self.player.rate != 0
+                if self.isPlaying != playing { self.isPlaying = playing }
+
                 // スクラブ中とシーク待ちの間は要求位置を保つ
                 guard !self.isScrubbing, !self.isSeeking else { return }
+
+                // 監視の間隔は素材の時間軸なので、4 倍速だと実時間で 4 倍飛んでくる。
+                // 表示の更新は実時間で 30 回/秒に抑える。
+                let now = ProcessInfo.processInfo.systemUptime
+                guard now - self.lastTimeUpdate >= 1.0 / 31.0 else { return }
+                self.lastTimeUpdate = now
+
                 let seconds = time.seconds
                 if seconds.isFinite { self.currentTime = seconds }
             }

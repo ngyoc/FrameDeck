@@ -120,6 +120,32 @@ struct ContentView: View {
             env.store.selection = item.id
             env.preview.open(item)
 
+            // 検証用: 指定の再生速度で N 秒再生し、描画の作り直し回数を数える
+            if let b = args.firstIndex(of: "--play-benchmark"), args.count > b + 1,
+               let seconds = Double(args[b + 1]) {
+                for _ in 0..<80 {
+                    if env.preview.playback.isReady { break }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                let rate = args.firstIndex(of: "--rate").flatMap {
+                    args.count > $0 + 1 ? Double(args[$0 + 1]) : nil
+                } ?? 1.0
+                env.preview.playback.rate = rate
+                env.preview.playback.play()
+                try? await Task.sleep(for: .milliseconds(500))
+                RenderCounter.reset()
+                let start = Date()
+                try? await Task.sleep(for: .seconds(seconds))
+                let elapsed = Date().timeIntervalSince(start)
+                let snap = RenderCounter.snapshot()
+                var lines = ["再生速度 \(rate)x で \(String(format: "%.1f", elapsed)) 秒再生"]
+                for (k, v) in snap.sorted(by: { $0.key < $1.key }) {
+                    lines.append("  \(k): \(v) 回 / 秒あたり \(String(format: "%.1f", Double(v) / elapsed)) 回")
+                }
+                FileHandle.standardOutput.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+                exit(0)
+            }
+
             // 検証用: 波形を N 回ズームし、指定秒へ寄せた状態にする
             if let z = args.firstIndex(of: "--wave-zoom"), args.count > z + 1,
                let times = Int(args[z + 1]) {

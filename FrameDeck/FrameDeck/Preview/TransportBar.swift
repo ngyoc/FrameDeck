@@ -5,10 +5,11 @@ struct TransportBar: View {
     @ObservedObject var model: PreviewModel
 
     var body: some View {
-        ZStack {
+        RenderCounter.tick("TransportBar")
+        return ZStack {
             // 左右の操作群。中央は再生コントロール用に空けておく。
             HStack(spacing: 14) {
-                timeReadout
+                TimeReadout(playback: playback)
                 Spacer(minLength: 8)
                 speedMenu
                 audioControls
@@ -62,60 +63,27 @@ struct TransportBar: View {
 
     // MARK: - 時間表示
 
-    private var timeReadout: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
-                Text(playback.timecodeText)
-                    .foregroundStyle(.primary)
-                Text("/")
-                    .foregroundStyle(.tertiary)
-                Text(playback.durationTimecodeText)
-                    .foregroundStyle(.secondary)
-            }
-            .font(.system(size: 12, weight: .medium, design: .monospaced))
-
-            HStack(spacing: 6) {
-                if playback.frameRate > 0 {
-                    Text("フレーム \(playback.currentFrame) / \(playback.totalFrames)")
-                }
-                if playback.isVariableFrameRate {
-                    Text("VFR")
-                        .padding(.horizontal, 4)
-                        .background(Color.orange.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
-                        .help("可変フレームレートの可能性があります。フレーム番号は概算です")
-                }
-            }
-            .font(.system(size: 10, design: .monospaced))
-            .foregroundStyle(.secondary)
-        }
-        .fixedSize()
-    }
-
     // MARK: - 速度・音量
 
+    /// Picker は AppKit のポップアップボタンとして描かれる。
+    /// Menu の中身を自前で組み立てると、親ビューが作り直されるたびに
+    /// メニュー項目も組み直され、メニューを開いている間に固まる原因になる。
     private var speedMenu: some View {
-        Menu {
+        Picker("", selection: Binding(
+            get: { playback.rate },
+            set: { playback.rate = $0 }
+        )) {
             ForEach(PlaybackController.speedPresets, id: \.self) { speed in
-                Button {
-                    playback.rate = speed
-                } label: {
-                    HStack {
-                        Text(speedLabel(speed))
-                        if playback.rate == speed { Image(systemName: "checkmark") }
-                    }
-                }
+                Text(TransportBar.speedLabel(speed)).tag(speed)
             }
-        } label: {
-            Text(speedLabel(playback.rate))
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .frame(width: 46)
         }
-        .menuStyle(.borderlessButton)
-        .frame(width: 66)
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .frame(width: 88)
         .help("再生速度（[ で減速 / ] で加速 / \\ で 1x）")
     }
 
-    private func speedLabel(_ value: Double) -> String {
+    static func speedLabel(_ value: Double) -> String {
         value == value.rounded() ? String(format: "%.0fx", value) : String(format: "%gx", value)
     }
 
@@ -207,5 +175,47 @@ struct TransportBar: View {
             .help("現在のフレームを書き出し（S で即保存 / ⌥S で色味調整 / ⌘S で保存先を選ぶ）")
             .disabled(!playback.isReady || !playback.hasVideo || model.isExporting)
         }
+    }
+}
+
+/// 時刻とフレーム番号だけを出す。
+/// 再生位置は 1 秒に 30 回変わるので、これを観測するのはこのビューだけにする。
+private struct TimeReadout: View {
+    @ObservedObject var playback: PlaybackController
+    @ObservedObject private var clock: PlaybackClock
+
+    init(playback: PlaybackController) {
+        self.playback = playback
+        self.clock = playback.clock
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                Text(Fmt.timecode(clock.currentTime, frameRate: playback.frameRate))
+                    .foregroundStyle(.primary)
+                Text("/")
+                    .foregroundStyle(.tertiary)
+                Text(playback.durationTimecodeText)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.system(size: 12, weight: .medium, design: .monospaced))
+
+            HStack(spacing: 6) {
+                if playback.frameRate > 0 {
+                    let frame = Int((clock.currentTime * playback.frameRate).rounded())
+                    Text("フレーム \(frame) / \(playback.totalFrames)")
+                }
+                if playback.isVariableFrameRate {
+                    Text("VFR")
+                        .padding(.horizontal, 4)
+                        .background(Color.orange.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
+                        .help("可変フレームレートの可能性があります。フレーム番号は概算です")
+                }
+            }
+            .font(.system(size: 10, design: .monospaced))
+            .foregroundStyle(.secondary)
+        }
+        .fixedSize()
     }
 }
