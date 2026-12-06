@@ -1,5 +1,52 @@
 # FrameDeck
 
+**A macOS file browser for video creators.** Browse footage like in Finder, press `Space` to preview,
+find where people speak on the audio waveform, step frame by frame, and export a color-adjusted
+thumbnail at the source resolution — all in one window.
+
+<p align="center">
+  <img src="docs/screenshots/05-preview.png" width="820" alt="Preview window: video on top, audio waveform below it, transport controls at the bottom">
+</p>
+
+<p align="center">
+  <a href="https://github.com/ngyoc/FrameDeck/releases/latest"><b>⬇ Download the latest .dmg</b></a>
+  &nbsp;·&nbsp; macOS 14 Sonoma or later &nbsp;·&nbsp; Universal (Apple Silicon + Intel)
+</p>
+
+### Features
+
+- **Waveform seeking** — the audio waveform *is* the seek bar. Zoom in (`⌘+` / `⌘-`) to find the exact start of a sentence; analysis is streamed and cached on disk
+- **Frame-accurate stepping** — `←` `→` move one frame (`AVPlayerItem.step(byCount:)`), with timecode and frame number; 1 / 5 / 10 s jumps and 0.1x–8x playback
+- **Full-resolution frame export** — `S` saves the current frame as PNG via `AVAssetImageGenerator` with zero tolerance, never a downscaled display buffer
+- **Color adjustment before export (`⌥S`)** — temperature, tint, saturation, exposure, contrast, highlights / shadows, white / black levels and RGB curves, baked into a single 256-step LUT pass over a live luminance histogram; presets can be saved
+- **Finder-style browser** — icon / list / column / gallery views (`⌘1`–`⌘4`), multi-select with total size, keyboard-only navigation
+- **Read-only by design** — no rename, move or delete. The only thing FrameDeck ever writes is the image you export
+- **Small and self-contained** — 2.2 MB download, about 7 MB installed, no third-party dependencies
+
+### Tech stack
+
+Swift · SwiftUI / AppKit · AVFoundation · Core Image. **No ffmpeg, no dependencies** — Apple frameworks only,
+so the app plays what AVFoundation supports (MP4 / MOV / M4V with H.264, HEVC, ProRes, Motion JPEG; common image and audio formats).
+
+### Install
+
+Download the `.dmg` from [Releases](https://github.com/ngyoc/FrameDeck/releases/latest) and drag FrameDeck to Applications.
+The app is ad-hoc signed and not notarized, so macOS blocks the first launch: open
+**System Settings → Privacy & Security → "Open Anyway"**, or run
+`xattr -dr com.apple.quarantine /Applications/FrameDeck.app`. See [docs/INSTALL.md](docs/INSTALL.md) (Japanese) for details.
+
+Build from source: `./scripts/build.sh && ./scripts/make-dmg.sh` (Xcode 15+).
+
+### License
+
+[MIT](LICENSE)
+
+---
+
+*The full documentation below is in Japanese. / 以下、日本語の説明です。*
+
+---
+
 動画制作者のための macOS ファイルブラウザ。
 
 Finder のようにファイルを見て、スペースキーでプレビューし、
