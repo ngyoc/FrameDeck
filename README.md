@@ -222,7 +222,7 @@ S               フレームを即時書き出し
 **プレビューできない**
 
 MKV / WebM / VP9 / AV1 / MXF / R3D / BRAW など。
-ffmpeg を同梱しない方針のためです（そのぶんアプリは 7MB 未満に収まっています）。
+ffmpeg を同梱しない方針のためです（そのぶんアプリは約 7MB に収まっています）。
 一覧には普通に表示され、開こうとすると理由が出て `⌘O` で外部アプリに渡せます。
 
 ---
@@ -270,7 +270,7 @@ $BIN --view-mode list --folder ~/Movies --click-test
 
 - **Swift + SwiftUI / AppKit ネイティブ。** ProRes / HEVC のハードウェアデコード再生、
   `AVPlayerItem.step(byCount:)` による真のフレーム精度、ランタイム不要の配布のため
-- **ffmpeg を同梱しない。** AVFoundation が扱える形式に絞ることで、アプリを 7MB 未満に保ち、
+- **ffmpeg を同梱しない。** AVFoundation が扱える形式に絞ることで、アプリを約 7MB に保ち、
   ライセンス上の制約も避けています
 - **フレーム書き出しは `AVAssetImageGenerator`（許容誤差ゼロ）。**
   表示中のバッファではなく元素材から再抽出するので、解像度・回転・色空間の扱いが確実です
